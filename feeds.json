@@ -1,0 +1,34 @@
+{
+  "feeds": [
+    {
+      "name": "Google News World",
+      "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en"
+    },
+    {
+      "name": "Google News India",
+      "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en"
+    },
+    {
+      "name": "Google News Technology",
+      "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en"
+    },
+    {
+      "name": "Google News Science",
+      "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en"
+    },
+    {
+      "name": "Google News Telugu",
+      "url": "https://news.google.com/rss?hl=te&gl=IN&ceid=IN:te",
+      "lang": "te"
+    },
+    {
+      "name": "BBC World News",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "lang": "en"
+    }
+  ]
+}
