@@ -1,0 +1,48 @@
+name: Telugu News Telegram Bot
+
+on:
+  schedule:
+    # Runs every 20 minutes between 00:00 and 16:59 UTC (05:30 AM - 10:29 PM IST).
+    # bot.py strictly enforces 6:00 AM - 10:00 PM IST.
+    - cron: "*/20 0-16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  post-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Telugu News Bot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python bot.py --ignore-hours
+          else
+            python bot.py
+          fi
+
+      - name: Save posted history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet posted_history.json; then
+            git add posted_history.json
+            git commit -m "chore: update posted news history"
+            git push
+          fi
