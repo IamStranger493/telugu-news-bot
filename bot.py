@@ -160,6 +160,58 @@ def pick_fresh_item(feeds: list[dict], posted_ids: set[str]) -> dict | None:
     return None
 
 
+def discover_flash_model(api_key: str) -> str:
+    """Query Gemini API for an active Flash model supporting generateContent."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+    data = json.loads(fetch_url(url, timeout=15).decode("utf-8"))
+    models = data.get("models", [])
+    flash_candidates = [
+        m["name"].removeprefix("models/")
+        for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and "flash" in m.get("name", "").lower()
+    ]
+    if flash_candidates:
+        # Prefer newest non-lite/non-8b flash model when available
+        preferred = [
+            name for name in flash_candidates
+            if "lite" not in name.lower() and "8b" not in name.lower()
+        ]
+        return (preferred or flash_candidates)[-1]
+
+    any_candidates = [
+        m["name"].removeprefix("models/")
+        for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+    ]
+    if not any_candidates:
+        raise RuntimeError("No active Gemini models found for this API key.")
+    return any_candidates[0]
+
+
+def call_gemini_generate(prompt: str, api_key: str, model: str) -> dict:
+    """Send a generateContent request to the given Gemini model."""
+    endpoint = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent?key={api_key}"
+    )
+    payload = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def generate_accha_telugu_post(item: dict, api_key: str, model: str) -> str:
     """Translate or rephrase a news item into crisp Accha Telugu via Gemini API."""
     task_instruction = (
@@ -180,25 +232,15 @@ def generate_accha_telugu_post(item: dict, api_key: str, model: str) -> str:
         f"వివరాలు: {item['summary']}\n"
     )
 
-    endpoint = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
-    payload = json.dumps(
-        {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        endpoint,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        data = call_gemini_generate(prompt, api_key, model)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Gemini HTTP {exc.code}: {detail}") from exc
+        fallback_model = discover_flash_model(api_key)
+        print(f"[INFO] Model '{model}' returned 404; using '{fallback_model}' instead.")
+        data = call_gemini_generate(prompt, api_key, fallback_model)
 
     candidates = data.get("candidates", [])
     if not candidates:
