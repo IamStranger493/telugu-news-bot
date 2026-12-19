@@ -281,12 +281,25 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
     return text
 
 
+def normalize_channel_id(channel_id: str) -> str:
+    """Normalize Telegram channel ID from t.me links or bare usernames."""
+    cid = channel_id.strip()
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
+        if cid.lower().startswith(prefix):
+            cid = cid[len(prefix):].strip("/")
+            break
+    if cid and not cid.startswith("@") and not cid.lstrip("-").isdigit():
+        cid = f"@{cid}"
+    return cid
+
+
 def send_telegram_message(bot_token: str, channel_id: str, text: str) -> None:
     """Publish a formatted message to the target Telegram channel."""
+    normalized_id = normalize_channel_id(channel_id)
     endpoint = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     payload = json.dumps(
         {
-            "chat_id": channel_id,
+            "chat_id": normalized_id,
             "text": text,
             "disable_web_page_preview": False,
         }
@@ -298,10 +311,18 @@ def send_telegram_message(bot_token: str, channel_id: str, text: str) -> None:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        result = json.loads(resp.read().decode("utf-8"))
-        if not result.get("ok"):
-            raise RuntimeError(f"Telegram API error: {result}")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+            if not result.get("ok"):
+                raise RuntimeError(f"Telegram API error: {result}")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        print(
+            f"[ERROR] Telegram sendMessage failed ({exc.code}) for chat_id='{normalized_id}': {body}",
+            file=sys.stderr,
+        )
+        raise
 
 
 def send_email_copy(
