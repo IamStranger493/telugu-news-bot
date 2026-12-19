@@ -252,7 +252,7 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
+            with urllib.request.urlopen(req, timeout=35) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 print(f"[INFO] Used Gemini model: {model}")
                 break
@@ -263,6 +263,10 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
             if exc.code in (404, 429, 500, 502, 503, 504):
                 continue
             raise
+        except (TimeoutError, urllib.error.URLError) as exc:
+            print(f"[WARN] Model '{model}' network/timeout error: {exc}", file=sys.stderr)
+            last_error = exc
+            continue
     else:
         raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
 
