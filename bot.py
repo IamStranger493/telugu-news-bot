@@ -374,12 +374,6 @@ def main() -> int:
     load_dotenv(ENV_FILE)
 
     now_ist = datetime.now(IST)
-    if not args.ignore_hours and not args.dry_run and not is_within_active_hours(now_ist):
-        print(
-            f"[INFO] Outside active hours (6 AM - 10 PM IST). "
-            f"Current IST time: {now_ist.strftime('%H:%M')}. Skipping."
-        )
-        return 0
 
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model = os.getenv("GEMINI_MODEL", "").strip()
