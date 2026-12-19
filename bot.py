@@ -160,7 +160,45 @@ def pick_fresh_item(feeds: list[dict], posted_ids: set[str]) -> dict | None:
     return None
 
 
-def generate_accha_telugu_post(item: dict, api_key: str, model: str) -> str:
+def discover_gemini_models(api_key: str) -> list[str]:
+    """Query Gemini API for available generateContent models, preferring Flash."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        print(f"[WARN] Could not list Gemini models: {exc}", file=sys.stderr)
+        return []
+
+    excluded = ("image", "tts", "audio", "embedding", "robotics", "computer-use")
+    primary_flash: list[str] = []
+    other_flash: list[str] = []
+    fallback_gemini: list[str] = []
+
+    for entry in data.get("models", []):
+        methods = entry.get("supportedGenerationMethods", [])
+        if "generateContent" not in methods:
+            continue
+        name = entry.get("name", "").removeprefix("models/")
+        lower = name.lower()
+        if not lower.startswith("gemini") or any(tag in lower for tag in excluded):
+            continue
+        if "flash" in lower and "lite" not in lower:
+            primary_flash.append(name)
+        elif "flash" in lower:
+            other_flash.append(name)
+        else:
+            fallback_gemini.append(name)
+
+    # Sort descending so newer versions (e.g. 3.x / 2.5) are tried first
+    primary_flash.sort(reverse=True)
+    other_flash.sort(reverse=True)
+    fallback_gemini.sort(reverse=True)
+    return primary_flash + other_flash + fallback_gemini
+
+
+def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -> str:
     """Translate or rephrase a news item into crisp Accha Telugu via Gemini API."""
     task_instruction = (
         "ఈ తెలుగు వార్తను మరింత సహజమైన, స్వచ్ఛమైన అచ్చ తెలుగులో తిరిగి రాయండి (rephrase)."
@@ -180,10 +218,6 @@ def generate_accha_telugu_post(item: dict, api_key: str, model: str) -> str:
         f"వివరాలు: {item['summary']}\n"
     )
 
-    endpoint = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
     payload = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -191,14 +225,42 @@ def generate_accha_telugu_post(item: dict, api_key: str, model: str) -> str:
         }
     ).encode("utf-8")
 
-    req = urllib.request.Request(
-        endpoint,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    candidates_models: list[str] = []
+    if preferred_model:
+        candidates_models.append(preferred_model)
+    for discovered in discover_gemini_models(api_key):
+        if discovered not in candidates_models:
+            candidates_models.append(discovered)
+    if not candidates_models:
+        candidates_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
+
+    last_error: Exception | None = None
+    data: dict = {}
+    for model in candidates_models:
+        endpoint = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
+        )
+        req = urllib.request.Request(
+            endpoint,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                print(f"[INFO] Used Gemini model: {model}")
+                break
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            print(f"[WARN] Model '{model}' failed ({exc.code}): {body[:300]}", file=sys.stderr)
+            last_error = exc
+            if exc.code == 404:
+                continue
+            raise
+    else:
+        raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
 
     candidates = data.get("candidates", [])
     if not candidates:
@@ -274,7 +336,7 @@ def main() -> int:
         return 0
 
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    gemini_model = os.getenv("GEMINI_MODEL", "").strip()
     tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     tg_channel = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
 
