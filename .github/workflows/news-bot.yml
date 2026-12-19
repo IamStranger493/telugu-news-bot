@@ -30,12 +30,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python bot.py --ignore-hours
-          else
-            python bot.py
-          fi
+        run: python bot.py
 
       - name: Save posted history
         run: |
@@ -44,5 +39,6 @@ jobs:
           if ! git diff --quiet posted_history.json; then
             git add posted_history.json
             git commit -m "chore: update posted news history"
+            git pull --rebase origin main || true
             git push
           fi
