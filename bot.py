@@ -216,7 +216,8 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
         "1. పూర్తి పోస్ట్ 250 అక్షరాల (characters) లోపు ఉండాలి, తద్వారా X (Twitter) లో కూడా నేరుగా కాపీ-పేస్ట్ చేయవచ్చు.\n"
         "2. అనవసరమైన ఆంగ్ల పదాలు వాడకుండా సహజమైన తెలుగు పదాలు వాడండి (వ్యక్తులు, దేశాలు, సంస్థల పేర్లు తప్ప).\n"
         "3. చివరలో 2 లేదా 3 సంబంధిత తెలుగు/ఆంగ్ల హ్యాష్‌ట్యాగ్‌లు (#తెలుగువార్తలు మొదలైనవి) చేర్చండి.\n"
-        "4. కేవలం వార్తా సమాచారం మాత్రమే రాయండి; ఎటువంటి ఉపోద్ఘాతం లేదా అదనపు వ్యాఖ్యలు ఇవ్వకండి.\n\n"
+        "4. కేవలం JSON format లో మాత్రమే జవాబు ఇవ్వండి: {\"post\": \"ఇక్కడ తెలుగు వార్త\"}\n"
+        "5. ఎటువంటి Draft, ఉపోద్ఘాతం, లేదా markdown (**) వాడకండి.\n\n"
         f"మూలం: {item['source']}\n"
         f"శీర్షిక: {item['title']}\n"
         f"వివరాలు: {item['summary']}\n"
@@ -225,7 +226,11 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
     payload = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
+            "generationConfig": {
+                "temperature": 0.4,
+                "maxOutputTokens": 1024,
+                "responseMimeType": "application/json",
+            },
         }
     ).encode("utf-8")
 
@@ -275,9 +280,20 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
         raise RuntimeError(f"Gemini returned no candidates: {data}")
 
     parts = candidates[0].get("content", {}).get("parts", [])
-    text = "".join(part.get("text", "") for part in parts).strip()
-    if not text:
+    raw_text = "".join(
+        part.get("text", "") for part in parts if not part.get("thought")
+    ).strip()
+    if not raw_text:
         raise RuntimeError("Gemini returned empty text.")
+
+    try:
+        parsed = json.loads(raw_text)
+        text = str(parsed.get("post", "")).strip()
+    except json.JSONDecodeError:
+        text = raw_text
+
+    if not text or len(text) < 20:
+        raise RuntimeError(f"Gemini returned incomplete text: {raw_text!r}")
     return text
 
 
@@ -301,7 +317,8 @@ def send_telegram_message(bot_token: str, channel_id: str, text: str) -> None:
         {
             "chat_id": normalized_id,
             "text": text,
-            "disable_web_page_preview": False,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
         }
     ).encode("utf-8")
 
@@ -388,7 +405,10 @@ def main() -> int:
         return 0
 
     telugu_post = generate_accha_telugu_post(item, gemini_key, gemini_model)
-    telegram_text = f"{telugu_post}\n\n🔗 మూలం: {item['link']}"
+    safe_post = html.escape(telugu_post)
+    safe_link = html.escape(item["link"], quote=True)
+    safe_source = html.escape(item["source"])
+    telegram_text = f'{safe_post}\n\n📰 <a href="{safe_link}">మూలం: {safe_source}</a>'
 
     if args.dry_run:
         print("=== DRY RUN OUTPUT ===")
