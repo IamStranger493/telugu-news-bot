@@ -172,8 +172,9 @@ def discover_gemini_models(api_key: str) -> list[str]:
         return []
 
     excluded = ("image", "tts", "audio", "embedding", "robotics", "computer-use")
-    primary_flash: list[str] = []
-    other_flash: list[str] = []
+    stable_flash: list[str] = []
+    lite_flash: list[str] = []
+    preview_flash: list[str] = []
     fallback_gemini: list[str] = []
 
     for entry in data.get("models", []):
@@ -184,18 +185,21 @@ def discover_gemini_models(api_key: str) -> list[str]:
         lower = name.lower()
         if not lower.startswith("gemini") or any(tag in lower for tag in excluded):
             continue
-        if "flash" in lower and "lite" not in lower:
-            primary_flash.append(name)
+        is_preview = any(tag in lower for tag in ("preview", "exp", "omni"))
+        if "flash" in lower and not is_preview and "lite" not in lower:
+            stable_flash.append(name)
+        elif "flash" in lower and not is_preview:
+            lite_flash.append(name)
         elif "flash" in lower:
-            other_flash.append(name)
-        else:
+            preview_flash.append(name)
+        elif not is_preview:
             fallback_gemini.append(name)
 
-    # Sort descending so newer versions (e.g. 3.x / 2.5) are tried first
-    primary_flash.sort(reverse=True)
-    other_flash.sort(reverse=True)
+    stable_flash.sort(reverse=True)
+    lite_flash.sort(reverse=True)
+    preview_flash.sort(reverse=True)
     fallback_gemini.sort(reverse=True)
-    return primary_flash + other_flash + fallback_gemini
+    return stable_flash + lite_flash + fallback_gemini + preview_flash
 
 
 def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -> str:
@@ -256,7 +260,7 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
             body = exc.read().decode("utf-8", errors="replace")
             print(f"[WARN] Model '{model}' failed ({exc.code}): {body[:300]}", file=sys.stderr)
             last_error = exc
-            if exc.code == 404:
+            if exc.code in (404, 429):
                 continue
             raise
     else:
