@@ -260,7 +260,7 @@ def generate_accha_telugu_post(item: dict, api_key: str, preferred_model: str) -
             body = exc.read().decode("utf-8", errors="replace")
             print(f"[WARN] Model '{model}' failed ({exc.code}): {body[:300]}", file=sys.stderr)
             last_error = exc
-            if exc.code in (404, 429):
+            if exc.code in (404, 429, 500, 502, 503, 504):
                 continue
             raise
     else:
