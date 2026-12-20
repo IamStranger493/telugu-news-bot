@@ -1,34 +1,95 @@
 {
   "feeds": [
     {
-      "name": "Google News World",
-      "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
-      "lang": "en"
-    },
-    {
-      "name": "Google News India",
-      "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en",
-      "lang": "en"
-    },
-    {
       "name": "Google News Technology",
+      "category": "technology",
       "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en",
-      "lang": "en"
+      "lang": "en",
+      "enabled": true
     },
     {
       "name": "Google News Science",
+      "category": "science",
       "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en",
-      "lang": "en"
+      "lang": "en",
+      "enabled": true
+    },
+    {
+      "name": "Google News Entertainment",
+      "category": "entertainment",
+      "url": "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en",
+      "enabled": true
+    },
+    {
+      "name": "Google News Technology (Telugu)",
+      "category": "technology",
+      "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=te&gl=IN&ceid=IN:te",
+      "lang": "te",
+      "enabled": true
+    },
+    {
+      "name": "Google News Science (Telugu)",
+      "category": "science",
+      "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=te&gl=IN&ceid=IN:te",
+      "lang": "te",
+      "enabled": true
+    },
+    {
+      "name": "Google News Entertainment (Telugu)",
+      "category": "entertainment",
+      "url": "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=te&gl=IN&ceid=IN:te",
+      "lang": "te",
+      "enabled": true
+    },
+    {
+      "name": "BBC Technology",
+      "category": "technology",
+      "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "lang": "en",
+      "enabled": true
+    },
+    {
+      "name": "BBC Science & Environment",
+      "category": "science",
+      "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+      "lang": "en",
+      "enabled": true
+    },
+    {
+      "name": "BBC Entertainment & Arts",
+      "category": "entertainment",
+      "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+      "lang": "en",
+      "enabled": true
+    },
+    {
+      "name": "Google News World",
+      "category": "world",
+      "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en",
+      "enabled": false
+    },
+    {
+      "name": "Google News India",
+      "category": "india",
+      "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en",
+      "lang": "en",
+      "enabled": false
     },
     {
       "name": "Google News Telugu",
+      "category": "general",
       "url": "https://news.google.com/rss?hl=te&gl=IN&ceid=IN:te",
-      "lang": "te"
+      "lang": "te",
+      "enabled": false
     },
     {
       "name": "BBC World News",
+      "category": "world",
       "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
-      "lang": "en"
+      "lang": "en",
+      "enabled": false
     }
   ]
 }

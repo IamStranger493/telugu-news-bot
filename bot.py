@@ -140,8 +140,8 @@ def save_history(posted_ids: list[str]) -> None:
 
 
 def pick_fresh_item(feeds: list[dict], posted_ids: set[str]) -> dict | None:
-    """Fetch feeds in randomized order and return the first unposted news item."""
-    shuffled = list(feeds)
+    """Fetch enabled feeds in randomized order and return the first unposted news item."""
+    shuffled = [feed for feed in feeds if feed.get("enabled", True)]
     random.shuffle(shuffled)
 
     for feed in shuffled:
